@@ -40,8 +40,8 @@ func inputInt(_ prompt: String) -> Int? {
 }
 
 func formatted(_ value: Double) -> String {
-    let rounded = Double(Int(1000 * value)) / 1000.0
-    return String(rounded)
+    let truncated = (value * 1000).rounded(.towardZero) / 1000.0
+    return String(truncated == 0.0 ? 0.0 : truncated)
 }
 
 // MARK: - Setup
@@ -84,11 +84,12 @@ func packAndPrint() {
     print("SUMMARY OF CURRENT POINTS:")
     print()
 
-    for n in 1...max(1, np) {
-        guard n <= np else { break }
-        let coords = (1...nd).map { formatted(c[1][n][$0]) }.joined(separator: ",")
-        let label  = t > 1 ? "P/\(n)" : "P\(n)"
-        print("\(label)=(\(coords))")
+    if np > 0 {
+        for n in 1...np {
+            let coords = (1...nd).map { formatted(c[1][n][$0]) }.joined(separator: ",")
+            let label  = t > 1 ? "P/\(n)" : "P\(n)"
+            print("\(label)=(\(coords))")
+        }
     }
     print()
 }
@@ -186,9 +187,10 @@ func translation() {
     if nd > 2 { tx[3] = inputDouble("          TZ=") ?? 0 }
     if nd > 3 { tx[4] = inputDouble("          TW=") ?? 0 }
 
-    for n in 1...max(1, np) {
-        guard n <= np else { break }
-        for x in 1...nd { c[1][n][x] += tx[x] }
+    if np > 0 {
+        for n in 1...np {
+            for x in 1...nd { c[1][n][x] += tx[x] }
+        }
     }
 
     packAndPrint()
@@ -210,9 +212,10 @@ func scaling() {
     if nd > 2 { kx[3] = inputDouble("          KZ=") ?? 1 }
     if nd > 3 { kx[4] = inputDouble("          KW=") ?? 1 }
 
-    for n in 1...max(1, np) {
-        guard n <= np else { break }
-        for x in 1...nd { c[1][n][x] *= kx[x] }
+    if np > 0 {
+        for n in 1...np {
+            for x in 1...nd { c[1][n][x] *= kx[x] }
+        }
     }
 
     packAndPrint()
@@ -295,12 +298,15 @@ func rotation() {
     }
 
     print("\nOK")
-    for n in 1...max(1, np) {
-        guard n <= np else { break }
-        let r1 = c[1][n][t1] * cos(rad) - c[1][n][t2] * sin(rad)
-        let r2 = c[1][n][t1] * sin(rad) + c[1][n][t2] * cos(rad)
-        c[1][n][t1] = r1
-        c[1][n][t2] = r2
+    let cosRad = cos(rad)
+    let sinRad = sin(rad)
+    if np > 0 {
+        for n in 1...np {
+            let r1 = c[1][n][t1] * cosRad - c[1][n][t2] * sinRad
+            let r2 = c[1][n][t1] * sinRad + c[1][n][t2] * cosRad
+            c[1][n][t1] = r1
+            c[1][n][t2] = r2
+        }
     }
 
     packAndPrint()
@@ -341,11 +347,10 @@ func lengthCalculation() {
         print("THE LENGTH OF A LINE BETWEEN POINTS")
         print("P\(e1) AND P\(e2) IS: ", terminator: "")
 
-        var d    = Array(repeating: 0.0, count: 5)
         var sumSq = 0.0
         for x in 1...nd {
-            d[x]   = c[1][e2][x] - c[1][e1][x]
-            sumSq += d[x] * d[x]
+            let diff = c[1][e2][x] - c[1][e1][x]
+            sumSq += diff * diff
         }
         let length = sqrt(sumSq)
         print(formatted(length))
@@ -357,8 +362,9 @@ func lengthCalculation() {
         print()
 
         let axisLabels = ["A", "B", "C", "D"]
+        let invLength  = 1.0 / length
         for x in 1...nd {
-            let cosine = Double(Int(1000 * d[x] / length)) / 1000.0
+            let cosine = ((c[1][e2][x] - c[1][e1][x]) * invLength * 1000).rounded(.towardZero) / 1000.0
             print("          \(axisLabels[x - 1])=\(cosine)")
         }
         print()
@@ -374,9 +380,8 @@ func lengthCalculation() {
 
 func restore() {
     t = 1
-    for n in 1...max(1, np) {
-        guard n <= np else { break }
-        for x in 1...nd { c[1][n][x] = c[2][n][x] }
+    if np > 0 {
+        for n in 1...np { c[1][n] = c[2][n] }
     }
     packAndPrint()
     strikeAnyKey()
